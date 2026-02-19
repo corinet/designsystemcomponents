@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design System Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e2230;
+    --border: #2a2f42;
+    --accent: #4f8eff;
+    --accent2: #7c5cfc;
+    --text: #e8eaf0;
+    --text-muted: #6b7394;
+    --green: #3dd68c;
+    --yellow: #f5c842;
+    --red: #ff5a5a;
+    --orange: #ff8c42;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .logo-area h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #4f8eff, #7c5cfc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo-area p {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    margin-top: 2px;
+  }
+
+  .upload-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    padding: 10px 20px;
+    color: #fff;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .upload-btn input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%;
+  }
+  .upload-btn svg { flex-shrink: 0; }
+
+  /* FILTERS */
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 24px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    align-items: flex-end;
+  }
+
+  .filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 140px;
+    flex: 1;
+    position: relative;
+  }
+
+  .filter-group > label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Custom multiselect trigger */
+  .ms-trigger {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 7px 28px 7px 10px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: border-color 0.2s;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .ms-trigger:hover, .ms-trigger.open { border-color: var(--accent); }
+  .ms-trigger .ms-arrow {
+    flex-shrink: 0;
+    transition: transform 0.2s;
+    color: var(--text-muted);
+  }
+  .ms-trigger.open .ms-arrow { transform: rotate(180deg); }
+  .ms-trigger .ms-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Dropdown panel */
+  .ms-dropdown {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 100%;
+    max-height: 220px;
+    overflow-y: auto;
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    z-index: 999;
+    padding: 6px 0;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .ms-dropdown.open { display: block; }
+
+  /* Dropdown items */
+  .ms-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text);
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .ms-item:hover { background: #ffffff0d; }
+  .ms-item input[type=checkbox] {
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .ms-item.all-option {
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  /* Tags in trigger */
+  .ms-tag {
+    display: inline-flex;
+    align-items: center;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  /* Reset filters button */
+  .reset-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+    white-space: nowrap;
+    align-self: flex-end;
+  }
+  .reset-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  /* SYNC STATUS */
+  .sync-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text-muted);
+    padding: 8px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .sync-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .sync-dot.loading { background: var(--yellow); animation: pulse 1s infinite; }
+  .sync-dot.success { background: var(--green); }
+  .sync-dot.error   { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* DEBUG PANEL */
+  .debug-panel {
+    display: none;
+    margin-bottom: 16px;
+    padding: 14px 18px;
+    background: #1a0f0f;
+    border: 1px solid var(--red);
+    border-radius: var(--radius);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: #ff9a9a;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .debug-panel.visible { display: block; }
+  .debug-panel strong { color: var(--red); display: block; margin-bottom: 6px; font-size: 13px; }
+  .kpi-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  /* CHARTS ROW — two columns, equal height */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .charts-row .chart-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kpi-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .kpi-card.total::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .kpi-card.release::before { background: linear-gradient(90deg, var(--green), #20b074); }
+  .kpi-card.prod::before { background: linear-gradient(90deg, #56c8e8, #38a8cc); }
+
+  .kpi-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 10px;
+  }
+
+  .kpi-value {
+    font-size: 48px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+  .kpi-card.total .kpi-value { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .kpi-card.release .kpi-value { color: var(--green); }
+  .kpi-card.prod .kpi-value { color: #56c8e8; }
+
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  /* CHART CARDS */
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    flex: 1;
+  }
+
+  .chart-card h3 {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 18px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 380px;
+  }
+
+  .charts-row .chart-card .chart-wrap {
+    height: 0;
+    flex: 1;
+  }
+
+  .chart-card.talles-card {
+    min-height: 720px;
+  }
+
+  /* STATUS LEGEND */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    color: var(--text-muted);
+    gap: 10px;
+  }
+  .empty-state svg { opacity: 0.3; }
+  .empty-state p { font-size: 13px; }
+
+
+  /* ── RESPONSIVE ─────────────────────────────────────── */
+
+  /* Tablet landscape → 2 col charts, 3 col KPIs */
+  @media (max-width: 1100px) {
+    body { padding: 16px; }
+    .kpi-value { font-size: 38px; }
+  }
+
+  /* Tablet portrait → stack charts, 2 col KPIs */
+  @media (max-width: 860px) {
+    body { padding: 12px; }
+
+    header { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .upload-btn { width: 100%; justify-content: center; }
+
+    .filters { gap: 8px; padding: 12px; }
+    .filter-group { min-width: calc(50% - 8px); flex: none; }
+    .reset-btn { width: 100%; text-align: center; margin-top: 4px; }
+
+    .kpi-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .kpi-card:last-child { grid-column: 1 / -1; }
+    .kpi-value { font-size: 36px; }
+
+    .charts-row { grid-template-columns: 1fr; gap: 16px; }
+    .chart-card.talles-card { min-height: 500px; }
+    .chart-wrap { min-height: 300px; }
+  }
+
+  /* Mobile → full single column */
+  @media (max-width: 540px) {
+    body { padding: 10px; }
+
+    header { gap: 10px; }
+    .logo-area h1 { font-size: 18px; }
+
+    .filters { flex-direction: column; gap: 8px; }
+    .filter-group { min-width: 100%; width: 100%; }
+    .reset-btn { width: 100%; }
+
+    .kpi-row { grid-template-columns: 1fr; }
+    .kpi-card:last-child { grid-column: auto; }
+    .kpi-value { font-size: 42px; }
+    .kpi-card { padding: 16px; }
+
+    .charts-row { grid-template-columns: 1fr; }
+    .chart-card { padding: 14px; }
+    .chart-card h3 { font-size: 10px; margin-bottom: 12px; }
+    .chart-wrap { min-height: 260px; }
+    .chart-card.talles-card { min-height: 420px; }
+
+    .legend { gap: 8px; }
+    .legend-item { font-size: 10px; }
+
+    .ms-dropdown { max-height: 180px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <h1>Design System Dashboard</h1>
+    <p>Component tracker · Status overview</p>
+  </div>
+  <div class="header-actions">
+    <div class="sync-status" id="syncStatus">
+      <div class="sync-dot loading" id="syncDot"></div>
+      <span id="syncText">Conectando...</span>
+    </div>
+    <label class="upload-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      Cargar archivo .xlsx
+      <input type="file" accept=".xlsx" id="fileInput">
+    </label>
+  </div>
+</header>
+
+<!-- DEBUG PANEL — visible solo si hay error de Supabase -->
+<div class="debug-panel" id="debugPanel">
+  <strong>⚠ Error de conexión Supabase</strong>
+  <span id="debugMsg"></span>
+</div>
+
+<!-- FILTERS -->
+<div class="filters" id="filtersSection">
+  <div class="filter-group" id="fg-fComponente">
+    <label>Componente</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fComponente')">
+      <span class="ms-label" id="lbl-fComponente">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fComponente"></div>
+  </div>
+  <div class="filter-group" id="fg-fStatus">
+    <label>Status</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fStatus')">
+      <span class="ms-label" id="lbl-fStatus">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fStatus"></div>
+  </div>
+  <div class="filter-group" id="fg-fTalle">
+    <label>Talle</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fTalle')">
+      <span class="ms-label" id="lbl-fTalle">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fTalle"></div>
+  </div>
+  <div class="filter-group" id="fg-fOwner">
+    <label>Owner UI</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fOwner')">
+      <span class="ms-label" id="lbl-fOwner">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fOwner"></div>
+  </div>
+  <div class="filter-group" id="fg-fDoc">
+    <label>Doc. Actualizada</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fDoc')">
+      <span class="ms-label" id="lbl-fDoc">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fDoc"></div>
+  </div>
+  <div class="filter-group" id="fg-fMotion">
+    <label>Motion</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fMotion')">
+      <span class="ms-label" id="lbl-fMotion">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fMotion"></div>
+  </div>
+  <div class="filter-group" id="fg-fNivel">
+    <label>Nivel</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fNivel')">
+      <span class="ms-label" id="lbl-fNivel">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fNivel"></div>
+  </div>
+  <div class="filter-group" id="fg-fOwnerCV">
+    <label>Owner CV</label>
+    <div class="ms-trigger" onclick="toggleDropdown('fOwnerCV')">
+      <span class="ms-label" id="lbl-fOwnerCV">Todos</span>
+      <svg class="ms-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="ms-dropdown" id="dd-fOwnerCV"></div>
+  </div>
+  <button class="reset-btn" onclick="resetFilters()">✕ Limpiar filtros</button>
+</div>
+
+<!-- KPI CARDS — full width on top -->
+<div class="kpi-row">
+  <div class="kpi-card total">
+    <div class="kpi-label">Componentes total</div>
+    <div class="kpi-value" id="kpiTotal">—</div>
+    <div class="kpi-sub">componentes registrados</div>
+  </div>
+  <div class="kpi-card release">
+    <div class="kpi-label">Release de DS</div>
+    <div class="kpi-value" id="kpiRelease">—</div>
+    <div class="kpi-sub">en release</div>
+  </div>
+  <div class="kpi-card prod">
+    <div class="kpi-label">En Producción</div>
+    <div class="kpi-value" id="kpiProd">—</div>
+    <div class="kpi-sub">en producción</div>
+  </div>
+</div>
+
+<!-- CHARTS ROW — equal height side by side -->
+<div class="charts-row">
+  <!-- BAR CHART STATUS -->
+  <div class="chart-card">
+    <h3>Status por Componente</h3>
+    <div class="chart-wrap">
+      <canvas id="chartStatus"></canvas>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#ff5a5a"></div>Backlog de diseño</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f5c842"></div>Diseño in progress</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#3dd68c"></div>En QA</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#4f8eff"></div>Release de DS</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#56c8e8"></div>En producción</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#9aa3b2"></div>Desarrollo front</div>
+    </div>
+  </div>
+
+  <!-- HORIZONTAL BARS TALLES -->
+  <div class="chart-card talles-card">
+    <h3>Talles por Componente</h3>
+    <div class="chart-wrap" style="overflow-y:auto;">
+      <canvas id="chartTalles"></canvas>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#3dd68c"></div>XS</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f5c842"></div>S</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff8c42"></div>M</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff5a5a"></div>L</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#c0c0c0"></div>XL</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────
+let rawData = [];
+let charts = {};
+
+const STATUS_COLORS = {
+  'backlog de diseno':  '#ff5a5a',
+  'diseno in progress': '#f5c842',
+  'en qa':              '#3dd68c',
+  'release de ds':      '#4f8eff',
+  'en produccion':      '#56c8e8',
+  'desarrollo front':   '#9aa3b2',
+};
+
+const TALLE_COLORS = {
+  'xs': '#3dd68c',
+  's':  '#f5c842',
+  'm':  '#ff8c42',
+  'l':  '#ff5a5a',
+  'xl': '#c0c0c0',
+};
+
+function normalize(s) {
+  return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+}
+function getStatusColor(s) {
+  const n = normalize(s);
+  if (n.includes('release'))                              return '#4f8eff'; // azul
+  if (n.includes('produccion') || n.includes('producción')) return '#56c8e8'; // celeste
+  if (n.includes('en qa') || n === 'qa')                  return '#3dd68c'; // verde
+  if (n.includes('diseno in') || n.includes('in progress')) return '#f5c842'; // amarillo
+  if (n.includes('desarrollo'))                           return '#9aa3b2'; // gris
+  if (n.includes('backlog'))                              return '#ff5a5a'; // rojo
+  return '#6b7394';
+}
+function getTalleColor(t) {
+  return TALLE_COLORS[normalize(t)] || '#6b7394';
+}
+
+// ─── Supabase ─────────────────────────────────────────────
+const SUPABASE_URL = 'https://ucmazdduazwkctbrmkvw.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVjbWF6ZGR1YXp3a2N0YnJta3Z3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEzNDYzNDgsImV4cCI6MjA4NjkyMjM0OH0.UOjs9faMQ-fwBfImQzjr6LsU7jk68lFNaEJ18tfKKi0';
+const TABLE_NAME   = 'Componente trucker';
+
+const { createClient } = window.supabase;
+const supabaseClient   = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+function setSyncStatus(state, text) {
+  const dot  = document.getElementById('syncDot');
+  const span = document.getElementById('syncText');
+  dot.className    = 'sync-dot ' + state;
+  span.textContent = text;
+}
+
+// Map a Supabase row → internal format
+function mapRow(row) {
+  // Log first row to detect real column names
+  return {
+    'COMPONENTE':                String(row['Componente']       || row['componente']        || ''),
+    'STATUS':                    String(row['Status']           || row['status']            || ''),
+    'TALLES':                    String(row['Talle']            || row['talle']             || ''),
+    'OWNER UI':                  String(row['Owner UI']         || row['owner_ui']          || ''),
+    'DOCUMENTACION ACTUALIZADA': String(row['Doc. Actualizada'] || row['doc_actualizada']   || ''),
+    'MOTION':                    String(row['Motion']           || row['motion']            || ''),
+    'NIVEL':                     String(row['Nivel']            || row['nivel']             || ''),
+    'OWNER CV':                  String(row['Owner CV']         || row['owner_cv']          || ''),
+  };
+}
+
+// ─── Debug helper ─────────────────────────────────────────
+function showDebug(msg) {
+  const panel = document.getElementById('debugPanel');
+  const msgEl = document.getElementById('debugMsg');
+  panel.classList.add('visible');
+  msgEl.textContent = msg;
+  console.error('Supabase debug:', msg);
+}
+function hideDebug() {
+  document.getElementById('debugPanel').classList.remove('visible');
+}
+
+// ─── Load from Supabase ───────────────────────────────────
+async function loadFromSupabase() {
+  setSyncStatus('loading', 'Cargando datos...');
+  hideDebug();
+
+  // Intentar con fetch directo a la REST API (más confiable que el SDK)
+  const url = `${SUPABASE_URL}/rest/v1/${encodeURIComponent(TABLE_NAME)}?select=*`;
+  const headers = {
+    'apikey':        SUPABASE_KEY,
+    'Authorization': `Bearer ${SUPABASE_KEY}`,
+    'Content-Type':  'application/json',
+    'Accept':        'application/json',
+  };
+
+  try {
+    const res = await fetch(url, { headers });
+    const text = await res.text();
+
+    if (!res.ok) {
+      showDebug(`HTTP ${res.status} ${res.statusText}\n\nURL: ${url}\n\nRespuesta: ${text}`);
+      setSyncStatus('error', `Error ${res.status} — ver panel de diagnóstico`);
+      return;
+    }
+
+    let data;
+    try { data = JSON.parse(text); }
+    catch(e) {
+      showDebug(`Respuesta no es JSON válido:\n${text}`);
+      setSyncStatus('error', 'Respuesta inválida de Supabase');
+      return;
+    }
+
+    if (!Array.isArray(data)) {
+      showDebug(`Respuesta inesperada (no es array):\n${JSON.stringify(data, null, 2)}`);
+      setSyncStatus('error', 'Formato de respuesta inesperado');
+      return;
+    }
+
+    console.log(`Supabase: ${data.length} filas recibidas`);
+    if (data.length > 0) {
+      console.log('Columnas detectadas:', Object.keys(data[0]));
+    }
+
+    if (data.length > 0) {
+      rawData = data.map(mapRow);
+      populateFilters();
+      updateDashboard();
+      setSyncStatus('success', `${data.length} componentes · en vivo`);
+    } else {
+      setSyncStatus('success', 'Tabla vacía — no hay filas');
+      showDebug(`La tabla "${TABLE_NAME}" existe pero no tiene datos.\n\nColumnas esperadas: Componente, Status, Talle, Owner UI, Doc. Actualizada, Motion, Nivel, Owner CV`);
+    }
+
+  } catch (err) {
+    showDebug(`Error de red: ${err.message}\n\nVerificá que el archivo se abra desde un servidor HTTP (no file://).`);
+    setSyncStatus('error', 'Error de red');
+  }
+}
+
+// ─── Realtime subscription ────────────────────────────────
+function subscribeRealtime() {
+  supabaseClient
+    .channel('db-changes')
+    .on('postgres_changes',
+      { event: '*', schema: 'public', table: TABLE_NAME },
+      async () => {
+        setSyncStatus('loading', 'Actualizando...');
+        await loadFromSupabase();
+      }
+    )
+    .subscribe(status => {
+      console.log('Realtime status:', status);
+      if (status === 'SUBSCRIBED') {
+        setSyncStatus('success', `${rawData.length} componentes · en vivo`);
+      }
+    });
+}
+
+// ─── File Upload (preview local) ─────────────────────────
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  setSyncStatus('loading', 'Leyendo archivo...');
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const wb = XLSX.read(ev.target.result, { type: 'binary' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const parsed = XLSX.utils.sheet_to_json(ws, { defval: '' });
+    rawData = parsed.map(row => {
+      const n = {};
+      for (const k in row) n[k.trim()] = String(row[k] ?? '');
+      return {
+        'COMPONENTE':                n['Componente']       || n['COMPONENTE']               || '',
+        'STATUS':                    n['Status']           || n['STATUS']                   || '',
+        'TALLES':                    n['Talle']            || n['TALLES']                   || '',
+        'OWNER UI':                  n['Owner UI']         || n['OWNER UI']                 || '',
+        'DOCUMENTACION ACTUALIZADA': n['Doc. Actualizada'] || n['DOCUMENTACION ACTUALIZADA'] || '',
+        'MOTION':                    n['Motion']           || n['MOTION']                   || '',
+        'NIVEL':                     n['Nivel']            || n['NIVEL']                    || '',
+        'OWNER CV':                  n['Owner CV']         || n['OWNER CV']                 || '',
+      };
+    }).filter(r => r['COMPONENTE'] !== '');
+    populateFilters();
+    updateDashboard();
+    setSyncStatus('success', `${rawData.length} componentes (local)`);
+  };
+  reader.readAsBinaryString(file);
+});
+
+// ─── Init ─────────────────────────────────────────────────
+(async () => {
+  await loadFromSupabase();
+  subscribeRealtime();
+})();
+
+
+// ─── Filters ──────────────────────────────────────────────
+function getCol(row, ...names) {
+  for (const n of names) {
+    if (row[n] !== undefined) return row[n];
+    // case-insensitive
+    const key = Object.keys(row).find(k => k.toLowerCase() === n.toLowerCase());
+    if (key) return row[key];
+  }
+  return '';
+}
+
+// ─── Multiselect state ────────────────────────────────────
+const filterSelections = {
+  fComponente: new Set(),
+  fStatus:     new Set(),
+  fTalle:      new Set(),
+  fOwner:      new Set(),
+  fDoc:        new Set(),
+  fMotion:     new Set(),
+  fNivel:      new Set(),
+  fOwnerCV:    new Set(),
+};
+
+const filterGetters = {
+  fComponente: r => getCol(r, 'COMPONENTE', 'Componente'),
+  fStatus:     r => getCol(r, 'STATUS', 'Status'),
+  fTalle:      r => getCol(r, 'TALLES', 'Talle', 'TALLE'),
+  fOwner:      r => getCol(r, 'OWNER UI', 'Owner UI'),
+  fDoc:        r => getCol(r, 'DOCUMENTACION ACTUALIZADA', 'Doc. Actualizada'),
+  fMotion:     r => getCol(r, 'MOTION', 'Motion'),
+  fNivel:      r => getCol(r, 'NIVEL', 'Nivel'),
+  fOwnerCV:    r => getCol(r, 'OWNER CV', 'Owner CV'),
+};
+
+function toggleDropdown(id) {
+  const dd = document.getElementById('dd-' + id);
+  const trigger = dd.previousElementSibling;
+  const isOpen = dd.classList.contains('open');
+  // Close all
+  document.querySelectorAll('.ms-dropdown.open').forEach(d => d.classList.remove('open'));
+  document.querySelectorAll('.ms-trigger.open').forEach(t => t.classList.remove('open'));
+  if (!isOpen) {
+    dd.classList.add('open');
+    trigger.classList.add('open');
+  }
+}
+
+// Close dropdowns when clicking outside
+document.addEventListener('click', e => {
+  if (!e.target.closest('.filter-group')) {
+    document.querySelectorAll('.ms-dropdown.open').forEach(d => d.classList.remove('open'));
+    document.querySelectorAll('.ms-trigger.open').forEach(t => t.classList.remove('open'));
+  }
+});
+
+function updateTriggerLabel(id) {
+  const sel = filterSelections[id];
+  const lbl = document.getElementById('lbl-' + id);
+  if (sel.size === 0) {
+    lbl.textContent = 'Todos';
+  } else if (sel.size === 1) {
+    lbl.textContent = [...sel][0];
+  } else {
+    lbl.textContent = sel.size + ' seleccionados';
+  }
+}
+
+function populateFilters() {
+  for (const [id, fn] of Object.entries(filterGetters)) {
+    // Cast every value to string to avoid .replace() errors on numbers/booleans
+    const vals = [...new Set(rawData.map(fn).map(v => String(v)).filter(v => v !== '' && v !== 'undefined' && v !== 'null'))].sort();
+    const dd = document.getElementById('dd-' + id);
+    const sel = filterSelections[id];
+
+    dd.innerHTML = `
+      <div class="ms-item all-option" onclick="toggleAll('${id}')">
+        <input type="checkbox" id="chk-all-${id}" ${sel.size === 0 ? 'checked' : ''}>
+        <span>Todos</span>
+      </div>
+      ${vals.map(v => {
+        const vSafe = v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const checked = sel.has(v) ? 'checked' : '';
+        return `
+        <div class="ms-item" onclick="toggleOption(event,'${id}','${vSafe}')">
+          <input type="checkbox" ${checked} onclick="toggleOption(event,'${id}','${vSafe}')">
+          <span>${v}</span>
+        </div>`;
+      }).join('')}
+    `;
+    updateTriggerLabel(id);
+  }
+}
+
+function toggleOption(e, id, val) {
+  e.stopPropagation();
+  const sel = filterSelections[id];
+  if (sel.has(val)) sel.delete(val); else sel.add(val);
+  // Sync checkboxes
+  const dd = document.getElementById('dd-' + id);
+  dd.querySelectorAll('.ms-item:not(.all-option)').forEach(item => {
+    const span = item.querySelector('span');
+    const chk  = item.querySelector('input');
+    if (span && span.textContent === val) chk.checked = sel.has(val);
+  });
+  const allChk = document.getElementById('chk-all-' + id);
+  if (allChk) allChk.checked = sel.size === 0;
+  updateTriggerLabel(id);
+  updateDashboard();
+}
+
+function toggleAll(id) {
+  const sel = filterSelections[id];
+  sel.clear();
+  const dd = document.getElementById('dd-' + id);
+  dd.querySelectorAll('.ms-item input[type=checkbox]').forEach(c => c.checked = false);
+  const allChk = document.getElementById('chk-all-' + id);
+  if (allChk) allChk.checked = true;
+  updateTriggerLabel(id);
+  updateDashboard();
+}
+
+function resetFilters() {
+  for (const id of Object.keys(filterSelections)) {
+    filterSelections[id].clear();
+    updateTriggerLabel(id);
+    const dd = document.getElementById('dd-' + id);
+    if (dd) dd.querySelectorAll('input[type=checkbox]').forEach((c,i) => c.checked = i === 0);
+  }
+  updateDashboard();
+}
+
+function getFiltered() {
+  return rawData.filter(r => {
+    for (const [id, fn] of Object.entries(filterGetters)) {
+      const sel = filterSelections[id];
+      if (sel.size > 0 && !sel.has(String(fn(r)))) return false;
+    }
+    return true;
+  });
+}
+
+// ─── Dashboard Update ─────────────────────────────────────
+function updateDashboard() {
+  const data = getFiltered();
+
+  // KPIs
+  const total = data.length;
+  const release = data.filter(r => (getCol(r,'STATUS','Status')||'').toLowerCase().includes('release')).length;
+  const prod    = data.filter(r => {
+    const s = (getCol(r,'STATUS','Status')||'').toLowerCase();
+    return s.includes('produccion') || s.includes('producción');
+  }).length;
+
+  document.getElementById('kpiTotal').textContent   = total;
+  document.getElementById('kpiRelease').textContent = release;
+  document.getElementById('kpiProd').textContent    = prod;
+
+  renderStatusChart(data);
+  renderTallesChart(data);
+}
+
+// ─── Chart: Componentes (X) vs Status height (Y) ─────────
+function getStageValue(status) {
+  const s = normalize(status);
+  if (s.includes('release'))        return 6;
+  if (s.includes('produccion'))     return 5;
+  if (s.includes('en qa') || s === 'qa') return 4;
+  if (s.includes('diseno in') || s.includes('in progress')) return 3;
+  if (s.includes('desarrollo'))     return 2;
+  if (s.includes('backlog'))        return 1;
+  return 1;
+}
+
+const STATUS_STAGE_LABELS = {
+  1: 'Backlog diseño',
+  2: 'Desarrollo front',
+  3: 'Diseño in progress',
+  4: 'En QA',
+  5: 'En producción',
+  6: 'Release de DS',
+};
+
+function renderStatusChart(data) {
+  const components = [...new Set(data.map(r => getCol(r,'COMPONENTE','Componente')).filter(Boolean))];
+
+  const statusLabels = components.map(comp => {
+    const row = data.find(r => getCol(r,'COMPONENTE','Componente') === comp);
+    return row ? String(getCol(row,'STATUS','Status') || '') : '';
+  });
+
+  const barValues = statusLabels.map(s => getStageValue(s));
+  const barColors = statusLabels.map(s => getStatusColor(s));
+
+  // One dataset per component — guarantees independent color per bar
+  const datasets = components.map((comp, i) => ({
+    label: comp,
+    data: components.map((_, j) => j === i ? barValues[i] : null),
+    backgroundColor: barColors[i],
+    hoverBackgroundColor: barColors[i] + 'cc',
+    borderRadius: 5,
+    borderSkipped: false,
+    categoryPercentage: 0.8,
+    barPercentage: 0.9,
+  }));
+
+  const ctx = document.getElementById('chartStatus').getContext('2d');
+  if (charts.status) charts.status.destroy();
+
+  charts.status = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: components, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e2230',
+          titleColor: '#e8eaf0',
+          bodyColor: '#a0a8c0',
+          borderColor: '#2a2f42',
+          borderWidth: 1,
+          callbacks: {
+            title: items => components[items[0].dataIndex],
+            label: item => '  ' + statusLabels[item.dataIndex],
+            labelColor: item => ({
+              borderColor: barColors[item.dataIndex],
+              backgroundColor: barColors[item.dataIndex],
+              borderRadius: 3,
+            }),
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          ticks: {
+            color: '#6b7394',
+            font: { size: 10, family: 'DM Mono' },
+            maxRotation: 45,
+            minRotation: 30,
+          },
+          grid: { color: '#2a2f42' },
+          title: {
+            display: true,
+            text: 'COMPONENTES',
+            color: '#6b7394',
+            font: { size: 10, family: 'DM Mono' },
+          },
+        },
+        y: {
+          stacked: false,
+          beginAtZero: true,
+          min: 0,
+          max: 7,
+          ticks: {
+            color: '#6b7394',
+            font: { size: 9, family: 'DM Mono' },
+            stepSize: 1,
+            callback: val => STATUS_STAGE_LABELS[val] || '',
+          },
+          grid: { color: '#2a2f4255' },
+          title: {
+            display: true,
+            text: 'STATUS',
+            color: '#6b7394',
+            font: { size: 10, family: 'DM Mono' },
+          },
+        }
+      }
+    }
+  });
+}
+
+// ─── Chart: Talles per Component ─────────────────────────
+// Bar length = talle size value (XS=1, S=2, M=3, L=4, XL=5)
+const TALLE_VALUES = { 'XS': 1, 'S': 2, 'M': 3, 'L': 4, 'XL': 5 };
+const TALLE_LABELS = { 1: 'XS', 2: 'S', 3: 'M', 4: 'L', 5: 'XL' };
+
+function renderTallesChart(data) {
+  const components = [...new Set(data.map(r => getCol(r,'COMPONENTE','Componente')).filter(Boolean))];
+
+  // Get the talle for each component
+  const tallePerComp = components.map(comp => {
+    const row = data.find(r => getCol(r,'COMPONENTE','Componente') === comp);
+    if (!row) return '';
+    const t = (getCol(row,'TALLES','Talle','TALLE')||'').toUpperCase().trim();
+    // If multiple talles, take the first one
+    return t.split(/[,;\s]+/).map(x => x.trim()).find(x => TALLE_VALUES[x]) || t;
+  });
+
+  const barValues = tallePerComp.map(t => TALLE_VALUES[t] || 1);
+  const barColors = tallePerComp.map(t => getTalleColor(t));
+
+  const ctx = document.getElementById('chartTalles').getContext('2d');
+  if (charts.talles) charts.talles.destroy();
+
+  charts.talles = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: components,
+      datasets: [{
+        label: 'Talle',
+        data: barValues,
+        backgroundColor: barColors,
+        hoverBackgroundColor: barColors.map(c => c + 'bb'),
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e2230',
+          titleColor: '#e8eaf0',
+          bodyColor: '#6b7394',
+          borderColor: '#2a2f42',
+          borderWidth: 1,
+          callbacks: {
+            title: items => components[items[0].dataIndex],
+            label: item => '  Talle: ' + (tallePerComp[item.dataIndex] || '—'),
+            labelColor: item => ({
+              borderColor: barColors[item.dataIndex],
+              backgroundColor: barColors[item.dataIndex],
+              borderRadius: 3,
+            }),
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          min: 0,
+          max: 5.6,
+          ticks: {
+            color: '#6b7394',
+            font: { size: 9, family: 'DM Mono' },
+            stepSize: 1,
+            callback: val => TALLE_LABELS[val] || '',
+          },
+          grid: { color: '#2a2f4288' },
+          title: { display: true, text: 'TALLES', color: '#6b7394', font: { size: 10, family: 'DM Mono' } },
+        },
+        y: {
+          ticks: { color: '#6b7394', font: { size: 10, family: 'DM Mono' } },
+          grid: { color: '#2a2f42' },
+          title: { display: true, text: 'COMPONENTES', color: '#6b7394', font: { size: 10, family: 'DM Mono' } },
+        }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
